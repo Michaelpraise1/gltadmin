@@ -217,3 +217,50 @@ export const checkOutMobile = async (branchId: string, token?: string): Promise<
   }
   return response.json();
 };
+
+/* ── ATTENDANCE RECORDS ── */
+export interface AttendanceRecord {
+  id: string;
+  userName: string;
+  userRole: string;
+  branchId: string;
+  checkInTime: string;
+  checkOutTime?: string;
+  durationMinutes?: number;
+  serviceType: string;
+  status: string;
+}
+
+export const getAttendanceRecords = async (branchId: string): Promise<AttendanceRecord[]> => {
+  try {
+    const response = await fetch(`${API_BASE}/attendance/${branchId}`, {
+      headers: getHeaders(),
+    });
+    if (!response.ok) return [];
+    const data = await response.json();
+    return data.map((r: any) => {
+      // Calculate duration if check-in and check-out exist
+      let durationMinutes: number | undefined;
+      if (r.checkInTime && r.checkOutTime) {
+        const diff = new Date(r.checkOutTime).getTime() - new Date(r.checkInTime).getTime();
+        durationMinutes = Math.round(diff / 60000);
+      } else if (r.duration) {
+        durationMinutes = r.duration;
+      }
+      return {
+        id: r._id,
+        userName: r.user?.fullName || r.userId || 'Unknown',
+        userRole: r.user?.role || 'member',
+        branchId: r.branch || branchId,
+        checkInTime: r.checkInTime,
+        checkOutTime: r.checkOutTime,
+        durationMinutes,
+        serviceType: r.serviceType || 'Sunday Service',
+        status: r.status || 'present',
+      };
+    });
+  } catch (error) {
+    console.error('Error fetching attendance records:', error);
+    return [];
+  }
+};

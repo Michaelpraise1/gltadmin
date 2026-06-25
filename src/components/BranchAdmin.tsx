@@ -1,7 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import type {
   Branch, Sermon, BankInfo, Testimony, Announcement, Member,
 } from '../types';
+import { getAttendanceRecords } from '../api';
+import type { AttendanceRecord } from '../api';
 
 interface BranchAdminProps {
   branch: Branch;
@@ -14,9 +16,11 @@ interface BranchAdminProps {
   onUpdateBankInfo: (info: BankInfo) => void;
   onAddAnnouncement: (ann: Omit<Announcement, 'id' | 'date'>) => void;
   onModerateTestimony: (id: string, status: 'approved' | 'featured' | 'pending') => void;
+  onDeleteSermon: (id: string) => void;
+  onDeleteAnnouncement: (id: string) => void;
 }
 
-const TABS = ['overview', 'sermons', 'giving', 'announcements', 'testimonies', 'members'] as const;
+const TABS = ['overview', 'sermons', 'giving', 'announcements', 'attendance', 'testimonies', 'members'] as const;
 type Tab = typeof TABS[number];
 
 const tabLabels: Record<Tab, string> = {
@@ -24,6 +28,7 @@ const tabLabels: Record<Tab, string> = {
   sermons: 'Sermons',
   giving: 'Giving & Banking',
   announcements: 'Announcements',
+  attendance: 'Attendance',
   testimonies: 'Testimonies',
   members: 'Members',
 };
@@ -49,6 +54,11 @@ const tabIcons: Record<Tab, React.ReactNode> = {
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
     </svg>
   ),
+  attendance: (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+    </svg>
+  ),
   testimonies: (
     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
@@ -72,8 +82,14 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
   onUpdateBankInfo,
   onAddAnnouncement,
   onModerateTestimony,
+  onDeleteSermon,
+  onDeleteAnnouncement,
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('overview');
+
+  // Attendance state
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [attendanceLoading, setAttendanceLoading] = useState(false);
 
   // Sermon form
   const [sermonTitle, setSermonTitle] = useState('');
@@ -172,6 +188,29 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
     setAnnImageUrl('');
   };
 
+  // Fetch attendance records when attendance tab is active
+  useEffect(() => {
+    if (activeTab === 'attendance') {
+      setAttendanceLoading(true);
+      getAttendanceRecords(branch.id)
+        .then((records) => setAttendanceRecords(records))
+        .finally(() => setAttendanceLoading(false));
+    }
+  }, [activeTab, branch.id]);
+
+  const formatTime = (isoString?: string) => {
+    if (!isoString) return '—';
+    const d = new Date(isoString);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const formatDuration = (minutes?: number) => {
+    if (minutes === undefined || minutes === null) return '—';
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  };
+
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* Branch header banner */}
@@ -208,11 +247,10 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl whitespace-nowrap transition-all ${
-              activeTab === tab
+            className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl whitespace-nowrap transition-all ${activeTab === tab
                 ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-950/50'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            }`}
+              }`}
           >
             {tabIcons[tab]}
             {tabLabels[tab]}
@@ -415,7 +453,7 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
               ) : (
                 <div className="space-y-3 overflow-y-auto">
                   {branchSermons.map((s) => (
-                    <div key={s.id} className="p-4 bg-slate-950/30 border border-slate-800 rounded-xl flex gap-4 hover:border-indigo-500/30 transition">
+                    <div key={s.id} className="p-4 bg-slate-950/30 border border-slate-800 rounded-xl flex gap-4 hover:border-indigo-500/30 transition group">
                       <div className="flex-shrink-0 flex flex-col items-center justify-center w-12 h-12 bg-gradient-to-br from-indigo-600/30 to-purple-600/30 rounded-xl border border-indigo-500/20">
                         <svg className="w-5 h-5 text-indigo-400" fill="currentColor" viewBox="0 0 24 24">
                           <path d="M8 5v14l11-7z" />
@@ -430,9 +468,24 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
                           <span>🗓 {s.date}</span>
                         </div>
                       </div>
-                      <div className="flex-shrink-0 text-right">
-                        <div className="text-sm font-bold text-indigo-400">{s.plays}</div>
-                        <div className="text-[10px] text-slate-500">plays</div>
+                      <div className="flex-shrink-0 flex flex-col items-end gap-2">
+                        <div className="text-right">
+                          <div className="text-sm font-bold text-indigo-400">{s.plays}</div>
+                          <div className="text-[10px] text-slate-500">plays</div>
+                        </div>
+                        <button
+                          onClick={() => {
+                            if (window.confirm(`Delete "${s.title}"? This cannot be undone.`)) {
+                              onDeleteSermon(s.id);
+                            }
+                          }}
+                          title="Delete sermon"
+                          className="opacity-0 group-hover:opacity-100 transition p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 border border-rose-500/20"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -552,7 +605,7 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
                 </div>
                 <div>
                   <label className="block text-slate-400 text-xs font-semibold mb-1">Announcement Image (URL or Upload)</label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2">
                     <input
                       value={annImageUrl}
                       onChange={(e) => setAnnImageUrl(e.target.value)}
@@ -623,16 +676,30 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
                   <p className="text-slate-500 text-sm text-center py-10">No announcements posted yet.</p>
                 ) : (
                   branchAnnouncements.slice().reverse().map((ann) => (
-                    <div key={ann.id} className="p-4 bg-slate-950/30 border border-slate-800 rounded-xl hover:border-indigo-500/30 transition">
+                    <div key={ann.id} className="p-4 bg-slate-950/30 border border-slate-800 rounded-xl hover:border-rose-500/20 transition group">
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
-                          ann.category === 'alert' ? 'bg-rose-500/10 text-rose-400' :
-                          ann.category === 'event' ? 'bg-amber-500/10 text-amber-400' :
-                          'bg-indigo-500/10 text-indigo-400'
-                        }`}>
+                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${ann.category === 'alert' ? 'bg-rose-500/10 text-rose-400' :
+                            ann.category === 'event' ? 'bg-amber-500/10 text-amber-400' :
+                              'bg-indigo-500/10 text-indigo-400'
+                          }`}>
                           {ann.scope === 'global' ? '🌐 Global' : '📌 Branch'} · {ann.category}
                         </span>
-                        <span className="text-[10px] text-slate-500">{ann.date}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-slate-500">{ann.date}</span>
+                          <button
+                            onClick={() => {
+                              if (window.confirm(`Delete "${ann.title}"? This cannot be undone.`)) {
+                                onDeleteAnnouncement(ann.id);
+                              }
+                            }}
+                            title="Delete announcement"
+                            className="opacity-0 group-hover:opacity-100 transition p-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 border border-rose-500/20"
+                          >
+                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
                       <h5 className="text-sm font-bold text-slate-200">{ann.title}</h5>
                       <p className="text-xs text-slate-400 mt-1 line-clamp-3">{ann.content}</p>
@@ -641,6 +708,180 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
                 )}
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ── ATTENDANCE ── */}
+        {activeTab === 'attendance' && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-white">Attendance & Duration</h3>
+                <p className="text-xs text-slate-400 mt-1">Geofence-based check-in records — time members spent at {branch.name}</p>
+              </div>
+              <button
+                onClick={() => {
+                  setAttendanceLoading(true);
+                  getAttendanceRecords(branch.id)
+                    .then((r) => setAttendanceRecords(r))
+                    .finally(() => setAttendanceLoading(false));
+                }}
+                className="flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:text-indigo-300 border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-3 py-1.5 rounded-xl transition"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Refresh
+              </button>
+            </div>
+
+            {attendanceLoading ? (
+              <div className="glass-panel p-12 rounded-2xl flex flex-col items-center gap-3">
+                <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                <p className="text-slate-400 text-sm">Loading attendance records...</p>
+              </div>
+            ) : attendanceRecords.length === 0 ? (
+              <div className="glass-panel p-12 rounded-2xl flex flex-col items-center gap-3">
+                <div className="text-4xl">📋</div>
+                <p className="text-slate-400 text-sm font-semibold">No attendance records found for this branch.</p>
+                <p className="text-slate-500 text-xs">Records appear after members check in via geofence.</p>
+              </div>
+            ) : (
+              <>
+                {/* Summary Stats */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  {[
+                    {
+                      label: 'Total Check-ins',
+                      value: attendanceRecords.length,
+                      icon: '✅',
+                      color: 'emerald',
+                    },
+                    {
+                      label: 'Currently In Church',
+                      value: attendanceRecords.filter((r) => !r.checkOutTime).length,
+                      icon: '📍',
+                      color: 'indigo',
+                    },
+                    {
+                      label: 'Avg Duration',
+                      value: (() => {
+                        const withDur = attendanceRecords.filter((r) => r.durationMinutes !== undefined);
+                        if (withDur.length === 0) return '—';
+                        const avg = withDur.reduce((s, r) => s + (r.durationMinutes ?? 0), 0) / withDur.length;
+                        return formatDuration(Math.round(avg));
+                      })(),
+                      icon: '⏱',
+                      color: 'purple',
+                    },
+                    {
+                      label: 'Max Duration',
+                      value: (() => {
+                        const withDur = attendanceRecords.filter((r) => r.durationMinutes !== undefined);
+                        if (withDur.length === 0) return '—';
+                        return formatDuration(Math.max(...withDur.map((r) => r.durationMinutes ?? 0)));
+                      })(),
+                      icon: '🏆',
+                      color: 'amber',
+                    },
+                  ].map((stat) => (
+                    <div key={stat.label} className="glass-panel p-5 rounded-2xl">
+                      <div className="text-2xl mb-1">{stat.icon}</div>
+                      <div className="text-2xl font-extrabold text-white">{stat.value}</div>
+                      <div className="text-xs text-slate-400 mt-1">{stat.label}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Duration Bar Chart */}
+                {attendanceRecords.some((r) => r.durationMinutes !== undefined) && (
+                  <div className="glass-panel p-6 rounded-2xl">
+                    <h4 className="text-sm font-bold text-white mb-1">Duration per Member (minutes)</h4>
+                    <p className="text-xs text-slate-400 mb-5">Top 10 by time spent — {branch.name}</p>
+                    <div className="space-y-3">
+                      {attendanceRecords
+                        .filter((r) => r.durationMinutes !== undefined)
+                        .sort((a, b) => (b.durationMinutes ?? 0) - (a.durationMinutes ?? 0))
+                        .slice(0, 10)
+                        .map((r) => {
+                          const max = Math.max(...attendanceRecords.filter((x) => x.durationMinutes !== undefined).map((x) => x.durationMinutes ?? 0));
+                          const pct = max > 0 ? Math.round(((r.durationMinutes ?? 0) / max) * 100) : 0;
+                          return (
+                            <div key={r.id} className="flex items-center gap-3">
+                              <div className="w-28 text-xs text-slate-300 font-semibold truncate flex-shrink-0">{r.userName}</div>
+                              <div className="flex-1 h-6 bg-slate-900 rounded-lg overflow-hidden relative">
+                                <div
+                                  className="h-full bg-gradient-to-r from-indigo-600 to-purple-500 rounded-lg transition-all duration-700"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              <div className="w-12 text-right text-xs font-bold text-indigo-400 flex-shrink-0">{formatDuration(r.durationMinutes)}</div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Attendance Records Table */}
+                <div className="glass-panel rounded-2xl overflow-hidden">
+                  <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                    <h4 className="text-sm font-bold text-white">All Records ({attendanceRecords.length})</h4>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-800 text-slate-500 uppercase tracking-wider text-[10px]">
+                          <th className="text-left px-6 py-3 font-semibold">Member</th>
+                          <th className="text-left px-4 py-3 font-semibold">Role</th>
+                          <th className="text-left px-4 py-3 font-semibold">Service</th>
+                          <th className="text-left px-4 py-3 font-semibold">Check In</th>
+                          <th className="text-left px-4 py-3 font-semibold">Check Out</th>
+                          <th className="text-left px-4 py-3 font-semibold">Duration</th>
+                          <th className="text-left px-4 py-3 font-semibold">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {attendanceRecords.map((r) => (
+                          <tr key={r.id} className="border-b border-slate-800/60 hover:bg-slate-800/20 transition">
+                            <td className="px-6 py-3">
+                              <div className="flex items-center gap-2">
+                                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-600/40 to-purple-600/40 border border-indigo-500/20 flex items-center justify-center text-indigo-300 text-[10px] font-bold flex-shrink-0">
+                                  {r.userName.charAt(0).toUpperCase()}
+                                </div>
+                                <span className="text-slate-200 font-semibold">{r.userName}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${r.userRole === 'steward' ? 'bg-amber-500/10 text-amber-400' : 'bg-slate-700/50 text-slate-400'}`}>
+                                {r.userRole}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-slate-400">{r.serviceType}</td>
+                            <td className="px-4 py-3 text-slate-300 font-mono">{formatTime(r.checkInTime)}</td>
+                            <td className="px-4 py-3 text-slate-300 font-mono">{formatTime(r.checkOutTime)}</td>
+                            <td className="px-4 py-3">
+                              <span className={`font-bold ${r.durationMinutes !== undefined ? 'text-emerald-400' : 'text-slate-500'}`}>
+                                {formatDuration(r.durationMinutes)}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                r.status === 'present' ? 'bg-emerald-500/10 text-emerald-400' :
+                                r.status === 'checked-in' ? 'bg-indigo-500/10 text-indigo-400' :
+                                'bg-slate-700/50 text-slate-500'
+                              }`}>
+                                {r.status === 'checked-in' ? 'In Church' : r.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -699,9 +940,8 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
                   <div key={t.id} className="p-4 bg-slate-950/20 border border-slate-800 rounded-xl space-y-2">
                     <div className="flex justify-between items-start">
                       <div className="text-sm font-bold text-slate-200">{t.author}</div>
-                      <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                        t.status === 'featured' ? 'bg-purple-500/20 text-purple-400' : 'bg-emerald-500/10 text-emerald-400'
-                      }`}>
+                      <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${t.status === 'featured' ? 'bg-purple-500/20 text-purple-400' : 'bg-emerald-500/10 text-emerald-400'
+                        }`}>
                         {t.status}
                       </span>
                     </div>
@@ -768,9 +1008,8 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
                     filteredMembers.map((m, idx) => (
                       <tr
                         key={m.id}
-                        className={`border-b border-slate-800/50 hover:bg-slate-800/20 transition ${
-                          idx % 2 === 0 ? '' : 'bg-slate-950/20'
-                        }`}
+                        className={`border-b border-slate-800/50 hover:bg-slate-800/20 transition ${idx % 2 === 0 ? '' : 'bg-slate-950/20'
+                          }`}
                       >
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
@@ -786,18 +1025,16 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
                         <td className="px-5 py-4 text-slate-400 text-xs hidden md:table-cell">{m.email}</td>
                         <td className="px-5 py-4 text-slate-400 text-xs hidden sm:table-cell">{m.dateJoined}</td>
                         <td className="px-5 py-4">
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
-                            m.deviceType === 'iOS'
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${m.deviceType === 'iOS'
                               ? 'bg-slate-700 text-slate-300'
                               : 'bg-emerald-500/10 text-emerald-400'
-                          }`}>
+                            }`}>
                             {m.deviceType}
                           </span>
                         </td>
                         <td className="px-5 py-4">
-                          <span className={`flex items-center gap-1.5 text-xs font-semibold ${
-                            m.status === 'active' ? 'text-emerald-400' : 'text-rose-400'
-                          }`}>
+                          <span className={`flex items-center gap-1.5 text-xs font-semibold ${m.status === 'active' ? 'text-emerald-400' : 'text-rose-400'
+                            }`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${m.status === 'active' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
                             {m.status}
                           </span>

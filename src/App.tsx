@@ -267,6 +267,14 @@ function App() {
     setAnnouncements((prev) => [...prev, newAnn]);
   }, []);
 
+  const handleDeleteSermon = useCallback((id: string) => {
+    setSermons((prev) => prev.filter((s) => s.id !== id));
+  }, []);
+
+  const handleDeleteAnnouncement = useCallback((id: string) => {
+    setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+  }, []);
+
   /* ── Handlers — Mobile Simulator ── */
   const handleSubmitTestimony = useCallback(
     (testimony: Omit<Testimony, 'id' | 'date' | 'likes' | 'status'>) => {
@@ -364,6 +372,8 @@ function App() {
               onBroadcastAnnouncement={handleBroadcastAnnouncement}
               onModerateTestimony={handleModerateTestimony}
               onToggleBranchStatus={handleToggleBranchStatus}
+              onDeleteSermon={handleDeleteSermon}
+              onDeleteAnnouncement={handleDeleteAnnouncement}
             />
           ) : (
             <BranchAdmin
@@ -377,6 +387,8 @@ function App() {
               onUpdateBankInfo={handleUpdateBankInfo}
               onAddAnnouncement={handleAddAnnouncement}
               onModerateTestimony={handleModerateTestimony}
+              onDeleteSermon={handleDeleteSermon}
+              onDeleteAnnouncement={handleDeleteAnnouncement}
             />
           )}
         </main>

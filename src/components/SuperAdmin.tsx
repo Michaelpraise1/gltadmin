@@ -11,6 +11,8 @@ interface SuperAdminProps {
   onBroadcastAnnouncement: (announcement: Omit<Announcement, 'id' | 'date'>) => void;
   onModerateTestimony: (id: string, status: 'approved' | 'featured' | 'pending') => void;
   onToggleBranchStatus: (id: string) => void;
+  onDeleteSermon: (id: string) => void;
+  onDeleteAnnouncement: (id: string) => void;
 }
 
 export const SuperAdmin: React.FC<SuperAdminProps> = ({
@@ -22,7 +24,8 @@ export const SuperAdmin: React.FC<SuperAdminProps> = ({
   onAddBranch,
   onBroadcastAnnouncement,
   onModerateTestimony,
-  onToggleBranchStatus
+  onToggleBranchStatus,
+  onDeleteAnnouncement,
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'branches' | 'broadcast' | 'testimonies'>('overview');
   
@@ -652,7 +655,7 @@ export const SuperAdmin: React.FC<SuperAdminProps> = ({
 
               <div className="flex-1 overflow-y-auto space-y-3 pr-1">
                 {announcements.slice().reverse().map((ann) => (
-                  <div key={ann.id} className="p-3 bg-slate-950/40 rounded-xl border border-slate-800 hover:border-slate-700 transition">
+                  <div key={ann.id} className="p-3 bg-slate-950/40 rounded-xl border border-slate-800 hover:border-rose-500/20 transition group">
                     <div className="flex justify-between items-start gap-1">
                       <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${
                         ann.category === 'alert' ? 'bg-rose-500/10 text-rose-400' :
@@ -661,7 +664,22 @@ export const SuperAdmin: React.FC<SuperAdminProps> = ({
                       }`}>
                         {ann.category}
                       </span>
-                      <span className="text-[10px] text-slate-500">{ann.date}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] text-slate-500">{ann.date}</span>
+                        <button
+                          onClick={() => {
+                            if (window.confirm(`Delete "${ann.title}"? This cannot be undone.`)) {
+                              onDeleteAnnouncement(ann.id);
+                            }
+                          }}
+                          title="Delete announcement"
+                          className="opacity-0 group-hover:opacity-100 transition p-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 border border-rose-500/20"
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
+                      </div>
                     </div>
                     <h5 className="text-xs font-bold text-slate-200 mt-1">{ann.title}</h5>
                     <p className="text-[11px] text-slate-400 mt-1 line-clamp-2">{ann.content}</p>
