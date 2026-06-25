@@ -65,6 +65,7 @@ export interface Announcement {
   scope: 'global' | 'branch';
   targetBranchId?: string; // If scope is branch, which branch
   category: 'general' | 'event' | 'alert';
+  imageUrl?: string;
 }
 
 export interface AttendanceRecord {

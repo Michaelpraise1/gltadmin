@@ -278,6 +278,11 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
                         <span className="text-[9px] text-slate-600">{ann.date}</span>
                       </div>
                       <p className="text-[11px] font-bold text-slate-200">{ann.title}</p>
+                      {ann.imageUrl && (
+                        <div className="w-full h-20 rounded-xl overflow-hidden my-2 border border-slate-800">
+                          <img src={ann.imageUrl} className="w-full h-full object-cover" alt={ann.title} />
+                        </div>
+                      )}
                       <p className="text-[10px] text-slate-400 mt-1 line-clamp-2">{ann.content}</p>
                     </div>
                   ))

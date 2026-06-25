@@ -39,6 +39,7 @@ export const SuperAdmin: React.FC<SuperAdminProps> = ({
   const [annContent, setAnnContent] = useState('');
   const [annCategory, setAnnCategory] = useState<'general' | 'event' | 'alert'>('general');
   const [annTarget, setAnnTarget] = useState<string>('global'); // 'global' or branchId
+  const [annImageUrl, setAnnImageUrl] = useState('');
 
   // Calculations
   const totalMobileUsers = members.length;
@@ -74,12 +75,14 @@ export const SuperAdmin: React.FC<SuperAdminProps> = ({
       content: annContent,
       category: annCategory,
       scope: annTarget === 'global' ? 'global' : 'branch',
-      targetBranchId: annTarget === 'global' ? undefined : annTarget
+      targetBranchId: annTarget === 'global' ? undefined : annTarget,
+      imageUrl: annImageUrl || undefined,
     });
     // Reset
     setAnnTitle('');
     setAnnContent('');
     setAnnCategory('general');
+    setAnnImageUrl('');
     alert('Announcement broadcasted successfully to the mobile network!');
   };
 
@@ -234,19 +237,19 @@ export const SuperAdmin: React.FC<SuperAdminProps> = ({
                 <div className="flex flex-wrap gap-4 text-xs font-medium">
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-purple-500"></span>
-                    <span>City HQ</span>
+                    <span>{branches[0]?.name || 'City HQ'}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-indigo-500"></span>
-                    <span>Grace Valley</span>
+                    <span>{branches[1]?.name || 'Grace Valley'}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-emerald-500"></span>
-                    <span>Northside</span>
+                    <span>{branches[2]?.name || 'Northside'}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-pink-500"></span>
-                    <span>Southshore</span>
+                    <span>{branches[3]?.name || 'Southshore'}</span>
                   </div>
                 </div>
               </div>
@@ -570,6 +573,63 @@ export const SuperAdmin: React.FC<SuperAdminProps> = ({
                     onChange={(e) => setAnnContent(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl px-4 py-2 text-sm text-white resize-none"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 text-xs font-semibold mb-1">Announcement Image (URL or Upload)</label>
+                  <div className="flex gap-2">
+                    <input
+                      value={annImageUrl}
+                      onChange={(e) => setAnnImageUrl(e.target.value)}
+                      placeholder="Paste image URL (https://...)"
+                      className="flex-1 bg-slate-900 border border-slate-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl px-4 py-2 text-sm text-white outline-none"
+                    />
+                    <label className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-3 py-2 rounded-xl border border-slate-700 flex items-center justify-center cursor-pointer transition select-none flex-shrink-0">
+                      <span>Upload</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const url = URL.createObjectURL(file);
+                            setAnnImageUrl(url);
+                          }
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                  {/* Preset suggestions */}
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    <span className="text-[10px] text-slate-500 flex items-center mr-1">Presets:</span>
+                    {[
+                      { label: '🔥 Worship', url: 'https://images.unsplash.com/photo-1544427928-c49cd1bd4416?auto=format&fit=crop&q=80' },
+                      { label: '📖 Study', url: 'https://images.unsplash.com/photo-1501139083538-0139583c060f?auto=format&fit=crop&q=80' },
+                      { label: '👥 Youth', url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setAnnImageUrl(preset.url)}
+                        className="text-[9px] bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 px-2 py-0.5 rounded transition"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  {annImageUrl && (
+                    <div className="relative w-full h-24 rounded-xl overflow-hidden mt-3 border border-slate-800">
+                      <img src={annImageUrl} className="w-full h-full object-cover" alt="Preview" />
+                      <button
+                        type="button"
+                        onClick={() => setAnnImageUrl('')}
+                        className="absolute top-2 right-2 bg-slate-950/80 text-rose-400 hover:text-rose-300 p-1.5 rounded-full border border-slate-800 shadow transition"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex justify-end pt-2">

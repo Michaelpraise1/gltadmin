@@ -93,6 +93,7 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
   const [annTitle, setAnnTitle] = useState('');
   const [annContent, setAnnContent] = useState('');
   const [annCategory, setAnnCategory] = useState<'general' | 'event' | 'alert'>('general');
+  const [annImageUrl, setAnnImageUrl] = useState('');
 
   // Member search
   const [memberSearch, setMemberSearch] = useState('');
@@ -163,10 +164,12 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
       category: annCategory,
       scope: 'branch',
       targetBranchId: branch.id,
+      imageUrl: annImageUrl || undefined,
     });
     setAnnTitle('');
     setAnnContent('');
     setAnnCategory('general');
+    setAnnImageUrl('');
   };
 
   return (
@@ -546,6 +549,62 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
                     placeholder="Write the full message your members will see in the mobile app..."
                     className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl px-4 py-2 text-sm text-white outline-none resize-none"
                   />
+                </div>
+                <div>
+                  <label className="block text-slate-400 text-xs font-semibold mb-1">Announcement Image (URL or Upload)</label>
+                  <div className="flex gap-2">
+                    <input
+                      value={annImageUrl}
+                      onChange={(e) => setAnnImageUrl(e.target.value)}
+                      placeholder="Paste image URL (https://...)"
+                      className="flex-1 bg-slate-900 border border-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl px-4 py-2 text-sm text-white outline-none"
+                    />
+                    <label className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-3 py-2 rounded-xl border border-slate-700 flex items-center justify-center cursor-pointer transition select-none flex-shrink-0">
+                      <span>Upload</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const url = URL.createObjectURL(file);
+                            setAnnImageUrl(url);
+                          }
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                  {/* Preset suggestions */}
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    <span className="text-[10px] text-slate-500 flex items-center mr-1">Presets:</span>
+                    {[
+                      { label: '🔥 Worship', url: 'https://images.unsplash.com/photo-1544427928-c49cd1bd4416?auto=format&fit=crop&q=80' },
+                      { label: '📖 Study', url: 'https://images.unsplash.com/photo-1501139083538-0139583c060f?auto=format&fit=crop&q=80' },
+                      { label: '👥 Youth', url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setAnnImageUrl(preset.url)}
+                        className="text-[9px] bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 px-2 py-0.5 rounded transition"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  {annImageUrl && (
+                    <div className="relative w-full h-24 rounded-xl overflow-hidden mt-3 border border-slate-800">
+                      <img src={annImageUrl} className="w-full h-full object-cover" alt="Preview" />
+                      <button
+                        type="button"
+                        onClick={() => setAnnImageUrl('')}
+                        className="absolute top-2 right-2 bg-slate-950/80 text-rose-400 hover:text-rose-300 p-1.5 rounded-full border border-slate-800 shadow transition"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <button
                   type="submit"
