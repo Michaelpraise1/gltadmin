@@ -255,7 +255,9 @@ export const INITIAL_MEMBERS: Member[] = [
     branchId: 'br-1',
     dateJoined: '2026-01-12',
     status: 'active',
-    deviceType: 'iOS'
+    deviceType: 'iOS',
+    role: 'steward',
+    stewardStatus: 'approved'
   },
   {
     id: 'mem-2',
@@ -265,7 +267,9 @@ export const INITIAL_MEMBERS: Member[] = [
     branchId: 'br-1',
     dateJoined: '2026-02-28',
     status: 'active',
-    deviceType: 'Android'
+    deviceType: 'Android',
+    role: 'member',
+    stewardStatus: 'none'
   },
   {
     id: 'mem-3',
@@ -275,7 +279,10 @@ export const INITIAL_MEMBERS: Member[] = [
     branchId: 'br-2',
     dateJoined: '2025-11-05',
     status: 'active',
-    deviceType: 'iOS'
+    deviceType: 'iOS',
+    role: 'member',
+    stewardStatus: 'pending',
+    stewardCertificate: 'steward_cert_robert.pdf'
   },
   {
     id: 'mem-4',
@@ -285,7 +292,9 @@ export const INITIAL_MEMBERS: Member[] = [
     branchId: 'br-2',
     dateJoined: '2026-04-10',
     status: 'active',
-    deviceType: 'Android'
+    deviceType: 'Android',
+    role: 'steward',
+    stewardStatus: 'approved'
   },
   {
     id: 'mem-5',
@@ -295,7 +304,9 @@ export const INITIAL_MEMBERS: Member[] = [
     branchId: 'br-3',
     dateJoined: '2026-03-15',
     status: 'active',
-    deviceType: 'Android'
+    deviceType: 'Android',
+    role: 'member',
+    stewardStatus: 'none'
   },
   {
     id: 'mem-6',
@@ -305,7 +316,10 @@ export const INITIAL_MEMBERS: Member[] = [
     branchId: 'br-4',
     dateJoined: '2026-05-01',
     status: 'inactive',
-    deviceType: 'iOS'
+    deviceType: 'iOS',
+    role: 'member',
+    stewardStatus: 'pending',
+    fbsCertificate: 'fbs_cert_ebenezer.pdf'
   }
 ];
 

@@ -19,6 +19,10 @@ export interface Member {
   dateJoined: string;
   status: 'active' | 'inactive';
   deviceType: 'iOS' | 'Android';
+  role: 'member' | 'steward';
+  stewardStatus?: 'none' | 'pending' | 'approved' | 'rejected';
+  fbsCertificate?: string;
+  stewardCertificate?: string;
 }
 
 export interface Sermon {

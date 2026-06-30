@@ -10,6 +10,7 @@ interface MobileSimulatorProps {
   members: Member[];
   onSubmitTestimony: (testimony: Omit<Testimony, 'id' | 'date' | 'likes' | 'status'>) => void;
   onRegisterMember: (member: Omit<Member, 'id' | 'dateJoined'>) => void;
+  onUpdateMember: (id: string, updates: Partial<Member>) => void;
   activeBranchId?: string;
   isBranchLocked?: boolean;
 }
@@ -73,6 +74,7 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
   members,
   onSubmitTestimony,
   onRegisterMember,
+  onUpdateMember,
   activeBranchId,
   isBranchLocked = false,
 }) => {
@@ -101,6 +103,17 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
   const [profilePhone, setProfilePhone] = useState('');
   const [profileDevice, setProfileDevice] = useState<'iOS' | 'Android'>('Android');
   const [isRegistered, setIsRegistered] = useState(false);
+  const [currentMemberId, setCurrentMemberId] = useState<string | null>(null);
+
+  // Steward flow states
+  const [regRole, setRegRole] = useState<'member' | 'steward'>('member');
+  const [fbsCertName, setFbsCertName] = useState('');
+  const [fbsUploadProgress, setFbsUploadProgress] = useState<number | null>(null);
+
+  // Become steward sub-screen state
+  const [showStewardFlow, setShowStewardFlow] = useState(false);
+  const [stewardCertName, setStewardCertName] = useState('');
+  const [stewardUploadProgress, setStewardUploadProgress] = useState<number | null>(null);
 
   const selectedBranch = branches.find((b) => b.id === selectedBranchId) || branches[0];
   const branchSermons = sermons.filter((s) => s.branchId === selectedBranchId);
@@ -113,6 +126,12 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
   );
 
   const playingSermon = branchSermons.find((s) => s.id === playingSermonId);
+
+  const activeMember = members.find(
+    (m) =>
+      m.id === currentMemberId ||
+      (profileEmail && m.email.toLowerCase() === profileEmail.toLowerCase())
+  );
 
   const handlePlay = (id: string) => {
     if (playingSermonId === id) {
@@ -158,9 +177,56 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
     setTimeout(() => setTestSubmitted(false), 4000);
   };
 
+  const handleFbsCertSelect = () => {
+    if (!profileName) {
+      alert('Please enter your full name first before uploading your certificate.');
+      return;
+    }
+    const filename = `fbs_cert_${profileName.toLowerCase().replace(/[^a-z0-9]/g, '_')}.pdf`;
+    setFbsCertName(filename);
+    setFbsUploadProgress(0);
+    let prog = 0;
+    const interval = setInterval(() => {
+      prog += 20;
+      setFbsUploadProgress(prog);
+      if (prog >= 100) {
+        clearInterval(interval);
+      }
+    }, 150);
+  };
+
+  const handleStewardCertSelect = () => {
+    if (!activeMember) return;
+    const filename = `steward_cert_${activeMember.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}.pdf`;
+    setStewardCertName(filename);
+    setStewardUploadProgress(0);
+    let prog = 0;
+    const interval = setInterval(() => {
+      prog += 20;
+      setStewardUploadProgress(prog);
+      if (prog >= 100) {
+        clearInterval(interval);
+      }
+    }, 150);
+  };
+
+  const handleBecomeStewardSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeMember || !stewardCertName || stewardUploadProgress !== 100) return;
+    onUpdateMember(activeMember.id, {
+      stewardStatus: 'pending',
+      stewardCertificate: stewardCertName
+    });
+    setShowStewardFlow(false);
+    setStewardCertName('');
+    setStewardUploadProgress(null);
+  };
+
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
     if (!profileName || !profileEmail) return;
+    
+    const isSteward = regRole === 'steward';
     onRegisterMember({
       name: profileName,
       email: profileEmail,
@@ -168,6 +234,9 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
       branchId: selectedBranchId,
       status: 'active',
       deviceType: profileDevice,
+      role: isSteward ? 'member' : 'member', // They are member until manually verified!
+      stewardStatus: isSteward ? 'pending' : 'none',
+      fbsCertificate: isSteward ? (fbsCertName || 'fbs_certificate_default.pdf') : undefined
     });
     setIsRegistered(true);
   };
@@ -509,47 +578,235 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
               <h3 className="text-sm font-extrabold text-white">👤 My Profile</h3>
 
-              {isRegistered ? (
-                <div className="space-y-4">
-                  <div className="bg-gradient-to-br from-indigo-900/50 to-purple-900/50 border border-indigo-500/20 rounded-2xl p-5 text-center">
-                    <div className="w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xl font-extrabold text-white mx-auto mb-3">
-                      {profileName.charAt(0).toUpperCase()}
+              {isRegistered || !!activeMember ? (
+                showStewardFlow ? (
+                  /* ── BECOME STEWARD FLOW SCREEN ── */
+                  <form onSubmit={handleBecomeStewardSubmit} className="space-y-4">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowStewardFlow(false);
+                          setStewardCertName('');
+                          setStewardUploadProgress(null);
+                        }}
+                        className="text-[10px] font-bold text-indigo-400 hover:text-indigo-300 flex items-center gap-0.5"
+                      >
+                        ← Back
+                      </button>
                     </div>
-                    <div className="text-sm font-bold text-white">{profileName}</div>
-                    <div className="text-[10px] text-slate-400">{profileEmail}</div>
-                    <div className="text-[10px] text-indigo-400 mt-1 font-semibold">{selectedBranch?.name}</div>
-                  </div>
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
-                    {[
-                      { label: 'Phone', val: profilePhone || 'Not provided' },
-                      { label: 'Device', val: profileDevice },
-                      { label: 'Status', val: '✅ Active Member' },
-                      { label: 'Campus', val: selectedBranch?.name || '' },
-                    ].map(({ label, val }) => (
-                      <div key={label} className="flex justify-between items-center py-1 border-b border-slate-800 last:border-0">
-                        <span className="text-[10px] text-slate-500 font-semibold uppercase">{label}</span>
-                        <span className="text-[11px] text-slate-200 font-medium">{val}</span>
+
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                      <div className="text-xs font-bold text-amber-400 uppercase tracking-wider">Become a Steward</div>
+                      <p className="text-[10px] text-slate-400 leading-relaxed font-sans">
+                        To serve as a steward in active ministry, you must complete the leadership training classes. Get in touch with our campus administrator to start:
+                      </p>
+
+                      <div className="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 space-y-1.5 text-[10px] font-sans">
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Contact Person:</span>
+                          <span className="text-slate-300 font-semibold">{selectedBranch?.manager || 'Campus Pastor'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Phone/WhatsApp:</span>
+                          <span className="text-slate-300 font-mono">{selectedBranch?.phone || '+1 (555) 000-0000'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Email:</span>
+                          <span className="text-slate-300">{selectedBranch?.email || 'admin@glt.org'}</span>
+                        </div>
                       </div>
-                    ))}
+
+                      {/* WhatsApp Button */}
+                      <a
+                        href={`https://wa.me/${(selectedBranch?.phone || '').replace(/[^0-9]/g, '') || '15550192834'}?text=Hello%20Pastor,%20I%20want%20to%20register%20for%20the%20steward%20class%20at%20${encodeURIComponent(selectedBranch?.name || '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 transition text-center shadow-lg shadow-emerald-950/20"
+                      >
+                        💬 Chat on WhatsApp
+                      </a>
+                    </div>
+
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                      <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">Upload Steward Certificate</div>
+                      <p className="text-[9px] text-slate-500 leading-tight font-sans">
+                        Once you finish your classes and receive your certificate, select it below to apply for verification.
+                      </p>
+
+                      {/* Mock uploader */}
+                      <div
+                        onClick={handleStewardCertSelect}
+                        className="border border-dashed border-indigo-500/30 hover:border-indigo-500/60 bg-indigo-500/5 rounded-xl p-4 text-center cursor-pointer transition select-none"
+                      >
+                        <span className="text-[10px] text-indigo-400 font-semibold font-sans">
+                          {stewardCertName ? '✓ Change Certificate' : '📁 Choose File'}
+                        </span>
+                        {stewardCertName && (
+                          <div className="text-[9px] text-slate-400 font-mono mt-1 truncate">{stewardCertName}</div>
+                        )}
+                      </div>
+
+                      {/* Progress bar */}
+                      {stewardUploadProgress !== null && (
+                        <div className="space-y-1 font-sans">
+                          <div className="flex justify-between text-[9px] text-slate-400">
+                            <span>{stewardUploadProgress < 100 ? 'Uploading...' : '✅ Uploaded!'}</span>
+                            <span>{stewardUploadProgress}%</span>
+                          </div>
+                          <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-200"
+                              style={{ width: `${stewardUploadProgress}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={!stewardCertName || stewardUploadProgress !== 100}
+                        className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:hover:bg-indigo-600 text-white text-xs font-bold py-2.5 rounded-xl transition"
+                      >
+                        Submit Application
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  /* ── MAIN LOGGED-IN PROFILE SCREEN ── */
+                  <div className="space-y-4">
+                    {/* Profile Header card */}
+                    <div className="bg-gradient-to-br from-indigo-900/40 to-slate-950 border border-indigo-500/20 rounded-2xl p-4 text-center relative overflow-hidden">
+                      <div className="w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xl font-extrabold text-white mx-auto mb-2 shadow-lg">
+                        {(activeMember?.name || profileName).charAt(0).toUpperCase()}
+                      </div>
+                      <div className="text-xs font-bold text-white leading-tight">{activeMember?.name || profileName}</div>
+                      <div className="text-[9px] text-slate-400 mt-0.5">{activeMember?.email || profileEmail}</div>
+                      <div className="text-[9px] text-indigo-400 mt-1 font-semibold">{selectedBranch?.name}</div>
+
+                      {/* Role verification badge */}
+                      <div className="mt-3 flex justify-center">
+                        {activeMember?.role === 'steward' ? (
+                          <span className="bg-amber-500/10 text-amber-400 border border-amber-500/30 text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-sm">
+                            👑 Verified Steward
+                          </span>
+                        ) : activeMember?.stewardStatus === 'pending' || (regRole === 'steward' && !activeMember) ? (
+                          <span className="bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-sm animate-pulse">
+                            ⏳ Verification Pending
+                          </span>
+                        ) : activeMember?.stewardStatus === 'rejected' ? (
+                          <span className="bg-rose-500/10 text-rose-400 border border-rose-500/25 text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-sm">
+                            ❌ Steward Request Declined
+                          </span>
+                        ) : (
+                          <span className="bg-slate-800 text-slate-350 border border-slate-700/60 text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-sm">
+                            👤 App Member
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Profile Fields list */}
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                      {[
+                        { label: 'Phone', val: activeMember?.phone || profilePhone || 'Not provided' },
+                        { label: 'Device', val: activeMember?.deviceType || profileDevice },
+                        { label: 'Status', val: (activeMember?.status || 'active') === 'active' ? '✅ Active Member' : '❌ Inactive' },
+                        { label: 'Campus', val: selectedBranch?.name || '' },
+                        { label: 'Role', val: (activeMember?.role || 'member').toUpperCase() },
+                      ].map(({ label, val }) => (
+                        <div key={label} className="flex justify-between items-center py-1.5 border-b border-slate-800/80 last:border-0 text-[10px]">
+                          <span className="text-slate-500 font-bold uppercase">{label}</span>
+                          <span className="text-slate-300 font-medium">{val}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Become Steward CTA for standard members */}
+                    {(activeMember?.role === 'member' || !activeMember) && activeMember?.stewardStatus !== 'pending' && regRole !== 'steward' && (
+                      <div className="bg-gradient-to-br from-amber-500/10 to-orange-500/10 border border-amber-500/20 rounded-2xl p-4 space-y-2.5">
+                        <div className="text-[11px] font-bold text-amber-400 uppercase tracking-wider">Become a Steward</div>
+                        <p className="text-[9px] text-slate-400 leading-relaxed font-sans">
+                          Want to serve in active ministry and leadership? Take our Steward class and upload your certificate to verify.
+                        </p>
+                        <button
+                          onClick={() => {
+                            setShowStewardFlow(true);
+                            setStewardCertName('');
+                            setStewardUploadProgress(null);
+                          }}
+                          className="w-full bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-bold py-2 rounded-xl transition shadow-lg shadow-amber-950/20"
+                        >
+                          Become a Steward →
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Sign out button */}
+                    <button
+                      onClick={() => {
+                        setIsRegistered(false);
+                        setCurrentMemberId(null);
+                        setProfileName('');
+                        setProfileEmail('');
+                        setProfilePhone('');
+                        setRegRole('member');
+                        setFbsCertName('');
+                        setFbsUploadProgress(null);
+                      }}
+                      className="w-full text-[10px] text-rose-400 border border-rose-500/20 hover:bg-rose-500/10 py-2.5 rounded-xl font-bold transition"
+                    >
+                      Sign Out / Switch User
+                    </button>
                   </div>
-                  <button
-                    onClick={() => setIsRegistered(false)}
-                    className="w-full text-[11px] text-rose-400 border border-rose-500/20 hover:bg-rose-500/10 py-2 rounded-xl font-semibold transition"
-                  >
-                    Sign Out
-                  </button>
-                </div>
+                )
               ) : (
+                /* ── REGISTRATION FORM SCREEN ── */
                 <form onSubmit={handleRegister} className="space-y-3">
-                  <div className="text-[10px] text-slate-400 text-center mb-2">
-                    Register to access member features
+                  {/* Simulate existing user shortcut */}
+                  <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800 space-y-1">
+                    <label className="block text-[8px] text-indigo-400 font-bold uppercase tracking-wider">
+                      Simulate Existing User:
+                    </label>
+                    <select
+                      value={currentMemberId || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val) {
+                          const m = members.find(x => x.id === val);
+                          if (m) {
+                            setCurrentMemberId(m.id);
+                            setProfileName(m.name);
+                            setProfileEmail(m.email);
+                            setProfilePhone(m.phone);
+                            setProfileDevice(m.deviceType);
+                            setIsRegistered(true);
+                          }
+                        } else {
+                          setCurrentMemberId(null);
+                        }
+                      }}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[10px] text-slate-300 outline-none focus:border-indigo-500 font-medium"
+                    >
+                      <option value="">-- Choose profile to load --</option>
+                      {members.map(m => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.role.toUpperCase()}{m.stewardStatus === 'pending' ? ' - PENDING' : ''})
+                        </option>
+                      ))}
+                    </select>
                   </div>
+
+                  <div className="text-[10px] text-slate-500 text-center mb-1">
+                    Or register a new account:
+                  </div>
+
                   <input
                     required
                     value={profileName}
                     onChange={(e) => setProfileName(e.target.value)}
                     placeholder="Full Name"
-                    className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2.5 text-xs text-white outline-none"
+                    className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
                   />
                   <input
                     required
@@ -557,48 +814,110 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
                     value={profileEmail}
                     onChange={(e) => setProfileEmail(e.target.value)}
                     placeholder="Email Address"
-                    className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2.5 text-xs text-white outline-none"
+                    className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
                   />
                   <input
                     value={profilePhone}
                     onChange={(e) => setProfilePhone(e.target.value)}
                     placeholder="Phone Number (optional)"
-                    className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2.5 text-xs text-white outline-none"
+                    className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
                   />
-                  <div>
-                    <label className="block text-[9px] text-slate-500 font-semibold mb-1 uppercase">Device Type</label>
-                    <div className="flex gap-2">
-                      {(['Android', 'iOS'] as const).map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setProfileDevice(d)}
-                          className={`flex-1 py-2 rounded-xl text-xs font-bold border transition ${
-                            profileDevice === d
-                              ? 'bg-indigo-600 border-indigo-500 text-white'
-                              : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-600'
-                          }`}
-                        >
-                          {d === 'Android' ? '🤖' : '🍎'} {d}
-                        </button>
-                      ))}
+
+                  {/* Device and Campus */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[8px] text-slate-500 font-semibold mb-1 uppercase">Device</label>
+                      <select
+                        value={profileDevice}
+                        onChange={(e) => setProfileDevice(e.target.value as any)}
+                        className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-2 py-2 text-[10px] text-slate-200 outline-none"
+                      >
+                        <option value="Android">🤖 Android</option>
+                        <option value="iOS">🍎 iOS</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[8px] text-slate-500 font-semibold mb-1 uppercase">Home Campus</label>
+                      <select
+                        value={selectedBranchId}
+                        onChange={(e) => setSelectedBranchId(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-2 py-2 text-[10px] text-slate-200 outline-none"
+                      >
+                        {branches.map((b) => (
+                          <option key={b.id} value={b.id}>{b.name}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-[9px] text-slate-500 font-semibold mb-1 uppercase">Home Campus</label>
-                    <select
-                      value={selectedBranchId}
-                      onChange={(e) => setSelectedBranchId(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2.5 text-xs text-slate-200 outline-none"
-                    >
-                      {branches.map((b) => (
-                        <option key={b.id} value={b.id}>{b.name}</option>
-                      ))}
-                    </select>
+
+                  {/* Role selection: member vs steward */}
+                  <div className="bg-slate-900/50 p-2.5 rounded-xl border border-slate-800 space-y-2">
+                    <label className="block text-[8px] text-slate-500 font-bold uppercase tracking-wider">Account Role</label>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRegRole('member')}
+                        className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold border transition ${
+                          regRole === 'member'
+                            ? 'bg-indigo-600 border-indigo-500 text-white'
+                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-600'
+                        }`}
+                      >
+                        Member
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRegRole('steward')}
+                        className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold border transition ${
+                          regRole === 'steward'
+                            ? 'bg-indigo-600 border-indigo-500 text-white'
+                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-600'
+                        }`}
+                      >
+                        Steward
+                      </button>
+                    </div>
+
+                    {/* If registering as steward, ask for FBS certificate */}
+                    {regRole === 'steward' && (
+                      <div className="space-y-2 pt-1.5 border-t border-slate-800/80">
+                        <label className="block text-[8px] text-amber-500 font-bold uppercase tracking-wider">Upload FBS Certificate</label>
+                        <p className="text-[8px] text-slate-500 leading-tight">FBS completion is required to register as a steward.</p>
+                        
+                        <div
+                          onClick={handleFbsCertSelect}
+                          className="border border-dashed border-indigo-500/30 hover:border-indigo-500/60 bg-indigo-500/5 rounded-xl p-3.5 text-center cursor-pointer transition select-none"
+                        >
+                          <span className="text-[9px] text-indigo-400 font-semibold font-sans">
+                            {fbsCertName ? '✓ Change Certificate' : '📁 Choose File'}
+                          </span>
+                          {fbsCertName && (
+                            <div className="text-[8px] text-slate-400 font-mono mt-1 truncate">{fbsCertName}</div>
+                          )}
+                        </div>
+
+                        {fbsUploadProgress !== null && (
+                          <div className="space-y-1 font-sans">
+                            <div className="flex justify-between text-[8px] text-slate-400">
+                              <span>{fbsUploadProgress < 100 ? 'Uploading...' : '✅ Uploaded!'}</span>
+                              <span>{fbsUploadProgress}%</span>
+                            </div>
+                            <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-200"
+                                style={{ width: `${fbsUploadProgress}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
+
                   <button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold py-3 rounded-xl transition hover:opacity-90 mt-2"
+                    disabled={regRole === 'steward' && (!fbsCertName || fbsUploadProgress !== 100)}
+                    className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 disabled:opacity-50 text-white text-xs font-bold py-2.5 rounded-xl transition hover:opacity-90 mt-2"
                   >
                     Join {selectedBranch?.name}
                   </button>

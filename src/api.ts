@@ -264,3 +264,53 @@ export const getAttendanceRecords = async (branchId: string): Promise<Attendance
     return [];
   }
 };
+
+/* ── VERIFICATIONS ── */
+export interface VerificationRequest {
+  id: string;
+  userName: string;
+  userEmail: string;
+  userRole: string;
+  branchId: string;
+  documentUrl: string;
+  status: 'pending' | 'approved' | 'rejected';
+}
+
+export const getPendingVerifications = async (): Promise<VerificationRequest[]> => {
+  const response = await fetch(`${API_BASE}/verification/pending`, {
+    headers: getHeaders(),
+  });
+  if (!response.ok) {
+    throw new Error('Failed to fetch pending verifications');
+  }
+  const data = await response.json();
+  return data.map((v: any) => ({
+    id: v._id,
+    userName: v.user?.fullName || 'Unknown',
+    userEmail: v.user?.email || '',
+    userRole: v.user?.role || 'member',
+    branchId: v.user?.branch || '',
+    documentUrl: v.document || '',
+    status: v.status || 'pending',
+  }));
+};
+
+export const approveVerification = async (id: string): Promise<void> => {
+  const response = await fetch(`${API_BASE}/verification/${id}/approve`, {
+    method: 'POST',
+    headers: getHeaders(),
+  });
+  if (!response.ok) {
+    throw new Error('Failed to approve verification');
+  }
+};
+
+export const rejectVerification = async (id: string): Promise<void> => {
+  const response = await fetch(`${API_BASE}/verification/${id}/reject`, {
+    method: 'POST',
+    headers: getHeaders(),
+  });
+  if (!response.ok) {
+    throw new Error('Failed to reject verification');
+  }
+};

@@ -18,6 +18,7 @@ interface BranchAdminProps {
   onModerateTestimony: (id: string, status: 'approved' | 'featured' | 'pending') => void;
   onDeleteSermon: (id: string) => void;
   onDeleteAnnouncement: (id: string) => void;
+  onUpdateMember: (id: string, updates: Partial<Member>) => void;
 }
 
 const TABS = ['overview', 'sermons', 'giving', 'announcements', 'attendance', 'testimonies', 'members'] as const;
@@ -84,8 +85,11 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
   onModerateTestimony,
   onDeleteSermon,
   onDeleteAnnouncement,
+  onUpdateMember,
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>('overview');
+  const [membersSubTab, setMembersSubTab] = useState<'all' | 'pending'>('all');
+  const [selectedCertMember, setSelectedCertMember] = useState<Member | null>(null);
 
   // Attendance state
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
@@ -114,7 +118,15 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
   // Member search
   const [memberSearch, setMemberSearch] = useState('');
 
+  const pendingVerifications = members.filter((m) => m.stewardStatus === 'pending');
+
   const filteredMembers = members.filter(
+    (m) =>
+      m.name.toLowerCase().includes(memberSearch.toLowerCase()) ||
+      m.email.toLowerCase().includes(memberSearch.toLowerCase()),
+  );
+
+  const filteredPending = pendingVerifications.filter(
     (m) =>
       m.name.toLowerCase().includes(memberSearch.toLowerCase()) ||
       m.email.toLowerCase().includes(memberSearch.toLowerCase()),
@@ -255,8 +267,13 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
             {tabIcons[tab]}
             {tabLabels[tab]}
             {tab === 'testimonies' && pendingTestimonies.length > 0 && (
-              <span className="bg-amber-500 text-slate-950 text-[9px] font-extrabold rounded-full w-4 h-4 flex items-center justify-center ml-0.5">
+              <span className="bg-amber-500 text-slate-950 text-[9px] font-extrabold rounded-full w-4 h-4 flex items-center justify-center ml-0.5 animate-pulse">
                 {pendingTestimonies.length}
+              </span>
+            )}
+            {tab === 'members' && pendingVerifications.length > 0 && (
+              <span className="bg-rose-500 text-white text-[9px] font-extrabold rounded-full w-4 h-4 flex items-center justify-center ml-0.5 animate-pulse">
+                {pendingVerifications.length}
               </span>
             )}
           </button>
@@ -965,13 +982,44 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
         {/* ── MEMBERS ── */}
         {activeTab === 'members' && (
           <div className="space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            {/* Header + Subnavigation */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
               <div>
-                <h3 className="text-lg font-bold text-white">Mobile App Members ({members.length})</h3>
+                <h3 className="text-lg font-bold text-white">Mobile App Members</h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  Registered mobile users who selected {branch.name} as their home campus.
+                  Manage registered mobile users who selected {branch.name} as their home campus.
                 </p>
               </div>
+
+              {/* Sub tabs */}
+              <div className="flex bg-slate-950/60 p-1 rounded-xl border border-slate-800 self-start md:self-auto">
+                <button
+                  onClick={() => setMembersSubTab('all')}
+                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${
+                    membersSubTab === 'all'
+                      ? 'bg-indigo-600 text-white shadow-md'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Active Members ({members.length})
+                </button>
+                <button
+                  onClick={() => setMembersSubTab('pending')}
+                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                    membersSubTab === 'pending'
+                      ? 'bg-indigo-600 text-white shadow-md'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <span>Verification Requests</span>
+                  {pendingVerifications.length > 0 && (
+                    <span className="bg-rose-500 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-full animate-pulse">
+                      {pendingVerifications.length}
+                    </span>
+                  )}
+                </button>
+              </div>
+
               {/* Search */}
               <div className="relative">
                 <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -986,68 +1034,314 @@ export const BranchAdmin: React.FC<BranchAdminProps> = ({
               </div>
             </div>
 
-            <div className="glass-panel rounded-2xl overflow-hidden">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-800 bg-slate-950/40">
-                    <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider">Name</th>
-                    <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider hidden md:table-cell">Email</th>
-                    <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Joined</th>
-                    <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider">Device</th>
-                    <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredMembers.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="text-center text-slate-500 py-10 text-sm">
-                        No members match your search.
-                      </td>
+            {/* Sub-tab view: Active Members */}
+            {membersSubTab === 'all' && (
+              <div className="glass-panel rounded-2xl overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-800 bg-slate-950/40">
+                      <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider">Name</th>
+                      <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider hidden md:table-cell">Email</th>
+                      <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Joined</th>
+                      <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider">Role</th>
+                      <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider">Device</th>
+                      <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 uppercase tracking-wider">Status</th>
                     </tr>
-                  ) : (
-                    filteredMembers.map((m, idx) => (
-                      <tr
-                        key={m.id}
-                        className={`border-b border-slate-800/50 hover:bg-slate-800/20 transition ${idx % 2 === 0 ? '' : 'bg-slate-950/20'
-                          }`}
-                      >
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
-                              {m.name.charAt(0)}
-                            </div>
-                            <div>
-                              <div className="font-semibold text-slate-200 text-sm">{m.name}</div>
-                              <div className="text-xs text-slate-500 md:hidden">{m.email}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 text-slate-400 text-xs hidden md:table-cell">{m.email}</td>
-                        <td className="px-5 py-4 text-slate-400 text-xs hidden sm:table-cell">{m.dateJoined}</td>
-                        <td className="px-5 py-4">
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${m.deviceType === 'iOS'
-                              ? 'bg-slate-700 text-slate-300'
-                              : 'bg-emerald-500/10 text-emerald-400'
-                            }`}>
-                            {m.deviceType}
-                          </span>
-                        </td>
-                        <td className="px-5 py-4">
-                          <span className={`flex items-center gap-1.5 text-xs font-semibold ${m.status === 'active' ? 'text-emerald-400' : 'text-rose-400'
-                            }`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${m.status === 'active' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-                            {m.status}
-                          </span>
+                  </thead>
+                  <tbody>
+                    {filteredMembers.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="text-center text-slate-500 py-10 text-sm">
+                          No members match your search.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    ) : (
+                      filteredMembers.map((m, idx) => (
+                        <tr
+                          key={m.id}
+                          className={`border-b border-slate-800/50 hover:bg-slate-800/20 transition ${
+                            idx % 2 === 0 ? '' : 'bg-slate-950/20'
+                          }`}
+                        >
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+                                {m.name.charAt(0)}
+                              </div>
+                              <div>
+                                <div className="font-semibold text-slate-200 text-sm">{m.name}</div>
+                                <div className="text-xs text-slate-500 md:hidden">{m.email}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 text-slate-400 text-xs hidden md:table-cell">{m.email}</td>
+                          <td className="px-5 py-4 text-slate-400 text-xs hidden sm:table-cell">{m.dateJoined}</td>
+                          <td className="px-5 py-4">
+                            {m.role === 'steward' ? (
+                              <span className="flex items-center gap-1 w-fit bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider">
+                                👑 Steward
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1 w-fit bg-slate-700/40 text-slate-400 border border-slate-700/20 px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider">
+                                👤 Member
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${m.deviceType === 'iOS'
+                                ? 'bg-slate-700 text-slate-300'
+                                : 'bg-emerald-500/10 text-emerald-400'
+                              }`}>
+                              {m.deviceType}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className={`flex items-center gap-1.5 text-xs font-semibold ${m.status === 'active' ? 'text-emerald-400' : 'text-rose-400'
+                              }`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${m.status === 'active' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                              {m.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Sub-tab view: Pending Verifications */}
+            {membersSubTab === 'pending' && (
+              <div className="space-y-4">
+                {filteredPending.length === 0 ? (
+                  <div className="glass-panel p-10 rounded-2xl text-center space-y-3">
+                    <div className="text-3xl">🎉</div>
+                    <h4 className="text-md font-bold text-white">All Clear!</h4>
+                    <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                      There are no pending steward verification requests for {branch.name}.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="glass-panel rounded-2xl overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-800 bg-slate-950/40">
+                          <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 tracking-wider uppercase">Member</th>
+                          <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 tracking-wider uppercase">Verification Type</th>
+                          <th className="text-left px-5 py-3.5 text-xs font-bold text-slate-400 tracking-wider uppercase">Certificate File</th>
+                          <th className="text-center px-5 py-3.5 text-xs font-bold text-slate-400 tracking-wider uppercase">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredPending.map((m, idx) => (
+                          <tr
+                            key={m.id}
+                            className={`border-b border-slate-800/50 hover:bg-slate-800/20 transition ${
+                              idx % 2 === 0 ? '' : 'bg-slate-950/20'
+                            }`}
+                          >
+                            <td className="px-5 py-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-500/20 to-orange-500/20 flex items-center justify-center text-xs font-bold text-amber-400 border border-amber-500/20 flex-shrink-0">
+                                  {m.name.charAt(0)}
+                                </div>
+                                <div>
+                                  <div className="font-semibold text-slate-200 text-sm">{m.name}</div>
+                                  <div className="text-xs text-slate-400">{m.email} · {m.phone || 'No phone'}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-5 py-4">
+                              {m.fbsCertificate ? (
+                                <span className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/25 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
+                                  FBS Registration
+                                </span>
+                              ) : (
+                                <span className="bg-purple-500/10 text-purple-400 border border-purple-500/25 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
+                                  Steward Class Graduate
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-5 py-4 text-xs text-slate-300 font-mono">
+                              {m.fbsCertificate && (m.fbsCertificate.startsWith('http') || m.fbsCertificate.startsWith('/')) ? (
+                                <a 
+                                  href={m.fbsCertificate} 
+                                  target="_blank" 
+                                  rel="noopener noreferrer"
+                                  className="text-indigo-400 hover:text-indigo-300 hover:underline flex items-center gap-1"
+                                >
+                                  📄 View Uploaded File
+                                </a>
+                              ) : (
+                                <>📄 {m.fbsCertificate || m.stewardCertificate || 'certificate.pdf'}</>
+                              )}
+                            </td>
+                            <td className="px-5 py-4">
+                              <div className="flex items-center justify-center gap-2">
+                                <button
+                                  onClick={() => setSelectedCertMember(m)}
+                                  className="text-xs font-bold text-indigo-400 hover:text-indigo-300 border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-3 py-1.5 rounded-lg transition"
+                                >
+                                  🔍 View Certificate
+                                </button>
+                                <button
+                                  onClick={() => onUpdateMember(m.id, { role: 'steward', stewardStatus: 'approved' })}
+                                  className="text-xs font-bold text-emerald-400 border border-emerald-500/20 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 rounded-lg transition"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    if (window.confirm(`Decline steward application for ${m.name}?`)) {
+                                      onUpdateMember(m.id, { stewardStatus: 'rejected' });
+                                    }
+                                  }}
+                                  className="text-xs font-bold text-rose-400 border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 rounded-lg transition"
+                                >
+                                  Decline
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
+
+      {/* ── CERTIFICATE VIEW MODAL ── */}
+      {selectedCertMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+          <div className="w-full max-w-2xl bg-slate-900 border border-slate-805 rounded-3xl overflow-hidden shadow-2xl flex flex-col">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/40">
+              <div>
+                <h4 className="text-md font-bold text-white">Steward Verification Document</h4>
+                <p className="text-[11px] text-slate-400 mt-0.5 font-sans">Uploaded by {selectedCertMember.name}</p>
+              </div>
+              <button
+                onClick={() => setSelectedCertMember(null)}
+                className="text-slate-500 hover:text-slate-300 p-1.5 rounded-full hover:bg-slate-800/50 transition"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Modal Body: Certificate Mockup */}
+            <div className="flex-1 p-8 bg-slate-950/60 overflow-y-auto flex items-center justify-center">
+              <div className="w-full bg-slate-900 border-8 border-double border-amber-600/40 rounded-2xl p-6 relative overflow-hidden shadow-inner flex flex-col items-center text-center select-none font-serif">
+                {/* Certificate Background watermark */}
+                <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-[0.03]">
+                  <span className="text-9xl">🛡️</span>
+                </div>
+                
+                {/* Certificate Title */}
+                <div className="text-amber-500 text-xs font-bold font-sans tracking-[0.2em] uppercase mb-4">
+                  Grace & Light Co-Laborers
+                </div>
+                
+                <h2 className="text-xl font-extrabold text-white tracking-wide uppercase mb-1 font-sans">
+                  Certificate of Achievement
+                </h2>
+                
+                <div className="text-[10px] text-slate-500 italic mb-6">
+                  This document serves as proof of completion of leadership studies
+                </div>
+
+                <div className="text-xs text-slate-400 font-sans mb-1 uppercase tracking-wider">
+                  This is proudly presented to
+                </div>
+                
+                <div className="text-xl font-extrabold text-amber-300 font-sans border-b border-slate-800/80 px-8 pb-1.5 mb-5 min-w-[200px]">
+                  {selectedCertMember.name}
+                </div>
+
+                <div className="text-xs text-slate-400 leading-relaxed max-w-md mx-auto mb-8 font-sans">
+                  who has completed the required course of studies for the 
+                  <span className="text-slate-200 font-bold block mt-1 uppercase tracking-wider">
+                    {selectedCertMember.fbsCertificate 
+                      ? 'Foundation School (FBS) Curriculum' 
+                      : 'Stewardship Development and Orientation Class'}
+                  </span>
+                  and is hereby verified as a qualified Steward in active ministry.
+                </div>
+
+                {/* Certificate Footer: Signatures and Seals */}
+                <div className="w-full flex justify-between items-end mt-4 px-6 font-sans">
+                  {/* Left Signature */}
+                  <div className="flex flex-col items-center">
+                    <div className="text-xs text-amber-500/85 italic mb-1" style={{ fontFamily: 'Georgia, serif' }}>
+                      Pastor David Adebayo
+                    </div>
+                    <div className="w-24 border-t border-slate-800 my-1" />
+                    <div className="text-[9px] text-slate-500 font-semibold uppercase">Global Lead Pastor</div>
+                  </div>
+
+                  {/* Center Seal */}
+                  <div className="w-12 h-12 rounded-full border-2 border-dashed border-amber-600/50 bg-amber-600/5 flex items-center justify-center relative flex-shrink-0">
+                    <span className="text-sm">🌟</span>
+                  </div>
+
+                  {/* Right Signature */}
+                  <div className="flex flex-col items-center">
+                    <div className="text-xs text-amber-500/85 italic mb-1" style={{ fontFamily: 'Georgia, serif' }}>
+                      {branch.manager}
+                    </div>
+                    <div className="w-24 border-t border-slate-800 my-1" />
+                    <div className="text-[9px] text-slate-500 font-semibold uppercase">Branch Admin</div>
+                  </div>
+                </div>
+
+                {/* Document verification file tag */}
+                <div className="absolute bottom-2 left-3 text-[9px] text-slate-650 font-sans font-mono">
+                  VERIFICATION ID: GLT-{selectedCertMember.id.toUpperCase()}-FBS
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-4 border-t border-slate-800 bg-slate-950/40 flex items-center justify-between">
+              <span className="text-xs text-slate-500 font-mono">
+                File: {selectedCertMember.fbsCertificate || selectedCertMember.stewardCertificate}
+              </span>
+              <div className="flex gap-2">
+                {selectedCertMember.fbsCertificate && (selectedCertMember.fbsCertificate.startsWith('http') || selectedCertMember.fbsCertificate.startsWith('/')) && (
+                  <a
+                    href={selectedCertMember.fbsCertificate}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 text-xs font-bold py-2 px-4 rounded-xl border border-indigo-500/20 transition flex items-center gap-1.5"
+                  >
+                    📥 Open Document
+                  </a>
+                )}
+                <button
+                  onClick={() => setSelectedCertMember(null)}
+                  className="bg-slate-800 hover:bg-slate-700 text-slate-350 text-xs font-bold py-2 px-4 rounded-xl transition"
+                >
+                  Close Preview
+                </button>
+                <button
+                  onClick={() => {
+                    onUpdateMember(selectedCertMember.id, { role: 'steward', stewardStatus: 'approved' });
+                    setSelectedCertMember(null);
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 px-4 rounded-xl transition shadow-lg shadow-emerald-950/30"
+                >
+                  Approve & Promote
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

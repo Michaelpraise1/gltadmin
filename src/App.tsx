@@ -14,7 +14,7 @@ import {
   INITIAL_MEMBERS,
 } from './mockData';
 import type { Branch, Sermon, BankInfo, Testimony, Announcement, Member } from './types';
-import { getBranches, getBranchBankInfo, addBranchAccount } from './api';
+import { getBranches, getBranchBankInfo, addBranchAccount, getPendingVerifications, approveVerification, rejectVerification } from './api';
 import Login from './components/Login';
 
 type PortalMode = 'super' | 'branch';
@@ -117,6 +117,38 @@ function App() {
     };
     fetchBranches();
   }, []);
+
+  /* ── Fetch Pending Verifications ── */
+  useEffect(() => {
+    if (!token) return;
+    const fetchPending = async () => {
+      try {
+        const livePending = await getPendingVerifications();
+        const livePendingMembers = livePending.map((v) => ({
+          id: v.id,
+          name: v.userName,
+          email: v.userEmail,
+          phone: '',
+          branchId: v.branchId,
+          dateJoined: new Date().toISOString().split('T')[0],
+          status: 'active' as const,
+          deviceType: 'Android' as const,
+          role: v.userRole as 'member' | 'steward',
+          stewardStatus: 'pending' as const,
+          fbsCertificate: v.documentUrl,
+        }));
+        
+        // Merge with existing members (removing any old pending verifications from mock data to avoid duplication)
+        setMembers((prev) => {
+          const nonPendingMock = prev.filter((m) => m.stewardStatus !== 'pending');
+          return [...nonPendingMock, ...livePendingMembers];
+        });
+      } catch (error) {
+        console.error('Failed to fetch pending verifications:', error);
+      }
+    };
+    fetchPending();
+  }, [token]);
 
   /* ── Fetch Bank Info when Branch changes ── */
   useEffect(() => {
@@ -305,6 +337,25 @@ function App() {
     );
   }, []);
 
+  const handleUpdateMember = useCallback(async (id: string, updates: Partial<Member>) => {
+    // 1. Optimistic UI update locally
+    setMembers((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, ...updates } : m))
+    );
+
+    // 2. Persist to real backend DB
+    try {
+      if (updates.stewardStatus === 'approved') {
+        await approveVerification(id);
+      } else if (updates.stewardStatus === 'rejected') {
+        await rejectVerification(id);
+      }
+    } catch (error: any) {
+      console.error('Failed to update verification status on backend:', error);
+      alert('Verification update failed: ' + error.message);
+    }
+  }, []);
+
   if (!token) {
     return <Login onLoginSuccess={handleLoginSuccess} />;
   }
@@ -389,6 +440,7 @@ function App() {
               onModerateTestimony={handleModerateTestimony}
               onDeleteSermon={handleDeleteSermon}
               onDeleteAnnouncement={handleDeleteAnnouncement}
+              onUpdateMember={handleUpdateMember}
             />
           )}
         </main>
@@ -422,6 +474,7 @@ function App() {
               members={members}
               onSubmitTestimony={handleSubmitTestimony}
               onRegisterMember={handleRegisterMember}
+              onUpdateMember={handleUpdateMember}
               activeBranchId={effectiveSelectedBranchId}
               isBranchLocked={!isSuperAdmin}
             />
